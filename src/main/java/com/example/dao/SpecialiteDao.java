@@ -1,12 +1,12 @@
 package com.example.dao;
-
+/*
 import com.example.models.Specialite;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
 public class SpecialiteDao {
-/*
+
     public List<Specialite> listerSpecialites() {
         List<Specialite> list = new ArrayList<>();
         try {
@@ -67,5 +67,5 @@ public class SpecialiteDao {
             ps.executeUpdate();
             con.close();
         } catch (Exception e) { e.printStackTrace(); }
-}*/
 }
+}*/

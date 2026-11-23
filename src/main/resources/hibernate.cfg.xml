@@ -5,8 +5,8 @@
 <hibernate-configuration>
     <session-factory>
         <property name="connection.driver_class">com.mysql.cj.jdbc.Driver</property>
-        <property name="connection.url">jdbc:mysql://localhost:3306/db_budget_personnel?useSSL=false&amp;serverTimezone=UTC</property>
-        <property name="connection.username">root</property>
+        <property name="connection.url">jdbc:mysql://localhost:3306/db_budget_personnel?useSSL=false&amp;allowPublicKeyRetrieval=true&amp;serverTimezone=UTC</property>
+        <property name="connection.username">budget_user</property>
         <property name="connection.password">ANASAnas2003</property>
 
         <property name="dialect">org.hibernate.dialect.MySQLDialect</property>
