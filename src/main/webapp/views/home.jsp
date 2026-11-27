@@ -1,16 +1,53 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page import="java.util.List" %>
+    <%@ page import="java.util.Locale" %>
+        <%@ page import="java.math.BigDecimal" %>
+            <%@ page import="java.time.LocalDate" %>
 <%@ page import="com.example.models.Utilisateur" %>
-<%@ page import="java.time.LocalDate" %>
+<%@ page import="com.example.models.Role" %>
+    <%@ page import="com.example.models.Compte" %>
+        <%@ page import="com.example.models.Categorie" %>
+            <%@ page import="com.example.models.Alerte" %>
+                <%@ page import="com.example.service.CompteService" %>
+                    <%@ page import="com.example.service.CategorieService" %>
+                        <%@ page import="com.example.service.BudgetService" %>
 <%
     Utilisateur utilisateur = (Utilisateur) session.getAttribute("utilisateur");
     if (utilisateur == null) {
         response.sendRedirect(request.getContextPath() + "/login");
         return;
     }
+
     String nomAffiche = (utilisateur.getNom() != null && !utilisateur.getNom().isEmpty())
-                 ? utilisateur.getNom()
-                 : utilisateur.getEmail();
+            ? utilisateur.getNom()
+            : utilisateur.getEmail();
     String dateAujourdhui = LocalDate.now().toString();
+
+    CompteService compteService = new CompteService();
+    CategorieService categorieService = new CategorieService();
+    BudgetService budgetService = new BudgetService();
+
+    List<Compte> comptes = compteService.getComptesParUtilisateur(utilisateur.getId());
+    List<Categorie> categories = categorieService.getCategoriesParUtilisateur(utilisateur.getId());
+    List<Alerte> alertes = budgetService.getAlertesParUtilisateur(utilisateur.getId());
+
+    BigDecimal soldeTotal = BigDecimal.ZERO;
+    if (comptes != null) {
+        for (Compte c : comptes) {
+            if (c.getSolde() != null) {
+                soldeTotal = soldeTotal.add(c.getSolde());
+            }
+        }
+    }
+
+    int nbAlertesNonLues = 0;
+    if (alertes != null) {
+        for (Alerte a : alertes) {
+            if (!a.isLue()) {
+                nbAlertesNonLues++;
+            }
+        }
+    }
 %>
 <!DOCTYPE html>
 <html lang="fr" class="dark">
@@ -68,6 +105,12 @@
                 <a href="<%= request.getContextPath() %>/revenus" class="flex items-center gap-2 px-4 py-2 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800/60 text-sm font-medium transition">
                     <i data-lucide="arrow-left-right" class="w-4 h-4"></i> Transactions
                 </a>
+                <% if (utilisateur.getRole()==Role.ADMIN) { %>
+                    <a href="<%= request.getContextPath() %>/admin"
+                        class="flex items-center gap-2 px-4 py-2 rounded-lg text-amber-400 hover:text-white hover:bg-amber-500/20 text-sm font-semibold transition">
+                        <i data-lucide="shield" class="w-4 h-4"></i> Admin
+                    </a>
+                    <% } %>
             </nav>
 
             <div class="flex items-center gap-3">
@@ -92,10 +135,12 @@
                         <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Espace Financier Personnel
                     </span>
                     <h1 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-                        Bonjour, <span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-300"><%= nomAffiche %></span> 👋
+                        Bonjour, <span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-300">
+                            <%= nomAffiche %>
+                        </span>
                     </h1>
                     <p class="text-zinc-400 text-sm sm:text-base mt-1.5 max-w-2xl">
-                        Suivez vos flux financiers en dirhams (MAD), maîtrisez vos plafonds mensuels par catégorie et recevez des alertes intelligentes en temps réel.
+                        Visualisez l'état de vos comptes existants, enregistrez vos opérations en un clic et surveillez vos plafonds mensuels.
                     </p>
                 </div>
                 <div class="flex flex-wrap gap-3">
@@ -107,7 +152,6 @@
                     </a>
                 </div>
             </div>
-
             <div class="absolute -right-16 -top-16 w-64 h-64 bg-orange-500/10 rounded-full blur-3xl pointer-events-none"></div>
         </div>
 
@@ -118,7 +162,7 @@
                 </div>
                 <div>
                     <h4 class="font-semibold text-sm">Transaction enregistrée avec succès !</h4>
-                    <p class="text-xs text-emerald-400/80">Le solde du compte et le taux de consommation du budget ont été mis à jour.</p>
+                    <p class="text-xs text-emerald-400/80">Le solde du compte sélectionné et le suivi budgétaire ont été mis à jour.</p>
                 </div>
             </div>
         <% } %>
@@ -129,7 +173,8 @@
                 </div>
                 <div>
                     <h4 class="font-semibold text-sm">Échec de l'enregistrement</h4>
-                    <p class="text-xs text-red-400/80">Vérifiez que l'ID de la catégorie et le compte existent bien dans la base de données.</p>
+                    <p class="text-xs text-red-400/80">Assurez-vous d'avoir créé au moins un compte et une catégorie avant d'ajouter une
+                        opération.</p>
                 </div>
             </div>
         <% } %>
@@ -145,7 +190,7 @@
                             </div>
                             <div>
                                 <h2 class="text-lg font-bold text-white">Nouvelle Dépense</h2>
-                                <p class="text-xs text-zinc-400">Saisie rapide & contrôle RG7</p>
+                                <p class="text-xs text-zinc-400">Sélection automatique sans saisie d'ID</p>
                             </div>
                         </div>
                         <span class="text-xs font-mono text-orange-400 bg-orange-500/10 px-2.5 py-1 rounded-lg border border-orange-500/20">MAD</span>
@@ -161,21 +206,45 @@
                             </div>
                         </div>
 
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Compte à débiter *</label>
+                            <select name="compteId" required
+                                class="w-full bg-zinc-900/90 border border-zinc-700/80 text-white px-3.5 py-2.5 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-orange-500 focus:outline-none transition">
+                                <% if (comptes !=null && !comptes.isEmpty()) { for (Compte c : comptes) { %>
+                                    <option value="<%= c.getId() %>">
+                                        <%= c.getNom() %> — Solde : <%= String.format("%.2f", c.getSolde()) %>
+                                                <%= c.getDevise() %>
+                                    </option>
+                                    <% } } else { %>
+                                        <option value="" disabled selected>Aucun compte disponible (créez un compte d'abord)</option>
+                                        <% } %>
+                            </select>
+                        </div>
+
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">ID Catégorie *</label>
-                                <input type="number" min="1" name="categorieId" required placeholder="Ex: 1"
-                                    class="w-full bg-zinc-900/90 border border-zinc-700/80 text-white px-4 py-2.5 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-orange-500 focus:outline-none transition">
+                                <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Catégorie *</label>
+                                <select name="categorieId" required
+                                    class="w-full bg-zinc-900/90 border border-zinc-700/80 text-white px-3.5 py-2.5 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-orange-500 focus:outline-none transition">
+                                    <% if (categories !=null && !categories.isEmpty()) { for (Categorie cat : categories) { if (cat.getType() !=null
+                                        && "DEPENSE" .equals(cat.getType().name())) { %>
+                                        <option value="<%= cat.getId() %>">
+                                            <%= cat.getNom() %>
+                                        </option>
+                                        <% } } } else { %>
+                                            <option value="" disabled selected>Aucune catégorie</option>
+                                            <% } %>
+                                </select>
                             </div>
 
                             <div>
                                 <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Paiement</label>
                                 <select name="modePaiement"
                                     class="w-full bg-zinc-900/90 border border-zinc-700/80 text-white px-3.5 py-2.5 rounded-xl text-sm focus:ring-2 focus:ring-orange-500 focus:border-orange-500 focus:outline-none transition">
-                                    <option value="ESPECES">💵 Espèces</option>
-                                    <option value="CARTE">💳 Carte Bancaire</option>
-                                    <option value="VIREMENT">🏦 Virement</option>
-                                    <option value="CHEQUE">📝 Chèque</option>
+                                    <option value="ESPECES">Espèces</option>
+                                    <option value="CARTE">Carte Bancaire</option>
+                                    <option value="VIREMENT">Virement</option>
+                                    <option value="CHEQUE">Chèque</option>
                                 </select>
                             </div>
                         </div>
@@ -204,90 +273,107 @@
             <div class="lg:col-span-7 space-y-6">
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <a href="<%= request.getContextPath() %>/comptes" class="group glass-card rounded-2xl p-5 orange-glow transition duration-300 flex items-start justify-between">
-                        <div>
-                            <div class="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mb-3 group-hover:scale-110 transition">
-                                <i data-lucide="landmark" class="w-5 h-5"></i>
-                            </div>
-                            <h3 class="font-bold text-sm text-white group-hover:text-orange-400 transition">Comptes</h3>
-                            <p class="text-xs text-zinc-400 mt-1">Soldes & devises</p>
+                    <div class="glass-card rounded-2xl p-5 border-l-4 border-l-emerald-500">
+                        <div class="flex items-center justify-between text-zinc-400 text-xs font-semibold uppercase">
+                            <span>Solde Total</span>
+                            <i data-lucide="wallet" class="w-4 h-4 text-emerald-400"></i>
                         </div>
-                        <i data-lucide="arrow-up-right" class="w-4 h-4 text-zinc-600 group-hover:text-orange-400 transition"></i>
-                    </a>
+                        <p class="text-2xl font-extrabold text-white mt-2">
+                            <%= String.format("%.2f", soldeTotal) %> <span class="text-xs font-semibold text-emerald-400">MAD</span>
+                        </p>
+                        <p class="text-[11px] text-zinc-500 mt-1">Cumul de tous vos comptes</p>
+                        </div>
 
-                    <a href="<%= request.getContextPath() %>/categories" class="group glass-card rounded-2xl p-5 orange-glow transition duration-300 flex items-start justify-between">
-                        <div>
-                            <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 mb-3 group-hover:scale-110 transition">
-                                <i data-lucide="tag" class="w-5 h-5"></i>
-                            </div>
-                            <h3 class="font-bold text-sm text-white group-hover:text-orange-400 transition">Catégories</h3>
-                            <p class="text-xs text-zinc-400 mt-1">Postes budgétaires</p>
+                    <div class="glass-card rounded-2xl p-5 border-l-4 border-l-orange-500">
+                        <div class="flex items-center justify-between text-zinc-400 text-xs font-semibold uppercase">
+                            <span>Comptes Actifs</span>
+                            <i data-lucide="landmark" class="w-4 h-4 text-orange-400"></i>
                         </div>
-                        <i data-lucide="arrow-up-right" class="w-4 h-4 text-zinc-600 group-hover:text-orange-400 transition"></i>
-                    </a>
+                        <p class="text-2xl font-extrabold text-white mt-2">
+                            <%= comptes !=null ? comptes.size() : 0 %>
+                        </p>
+                        <p class="text-[11px] text-zinc-500 mt-1">
+                            <%= categories !=null ? categories.size() : 0 %> catégorie(s) configurée(s)
+                        </p>
+                        </div>
 
-                    <a href="<%= request.getContextPath() %>/budgets" class="group glass-card rounded-2xl p-5 orange-glow transition duration-300 flex items-start justify-between">
-                        <div>
-                            <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 mb-3 group-hover:scale-110 transition">
-                                <i data-lucide="bell-ring" class="w-5 h-5"></i>
-                            </div>
-                            <h3 class="font-bold text-sm text-white group-hover:text-orange-400 transition">Budgets</h3>
-                            <p class="text-xs text-zinc-400 mt-1">Plafonds & alertes</p>
+                    <a href="<%= request.getContextPath() %>/budgets"
+                        class="glass-card rounded-2xl p-5 border-l-4 border-l-amber-500 orange-glow transition">
+                        <div class="flex items-center justify-between text-zinc-400 text-xs font-semibold uppercase">
+                            <span>Alertes Actives</span>
+                            <i data-lucide="bell-ring" class="w-4 h-4 text-amber-400"></i>
                         </div>
-                        <i data-lucide="arrow-up-right" class="w-4 h-4 text-zinc-600 group-hover:text-orange-400 transition"></i>
+                        <p class="text-2xl font-extrabold text-white mt-2">
+                            <%= nbAlertesNonLues %>
+                        </p>
+                        <p class="text-[11px] text-amber-400/80 mt-1">Voir les plafonds budgétaires</p>
                     </a>
                 </div>
 
                 <div class="glass-card rounded-3xl p-6 sm:p-7">
                     <div class="flex items-center justify-between mb-5">
                         <div class="flex items-center gap-2.5">
-                            <i data-lucide="layers" class="w-5 h-5 text-orange-400"></i>
-                            <h3 class="text-lg font-bold text-white">Modules & Fonctionnalités du Système</h3>
+                            <i data-lucide="bar-chart-3" class="w-5 h-5 text-orange-400"></i>
+                            <h3 class="text-lg font-bold text-white">Analyse Rapide de vos Comptes</h3>
                         </div>
-                        <span class="text-xs text-zinc-500 font-medium">Architecture MVC</span>
+                        <a href="<%= request.getContextPath() %>/comptes" class="text-xs font-semibold text-orange-400 hover:underline">+
+                            Nouveau compte</a>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div class="p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800/90 hover:border-zinc-700 transition">
-                            <div class="flex items-center gap-2.5 mb-2">
-                                <span class="w-7 h-7 rounded-lg bg-orange-500/15 text-orange-400 flex items-center justify-center text-xs font-bold">01</span>
-                                <h4 class="font-semibold text-sm text-zinc-100">Gestion des Comptes</h4>
+                    <% if (comptes !=null && !comptes.isEmpty()) { %>
+                        <div class="space-y-4">
+                            <% for (Compte c : comptes) { double pct=0; if (soldeTotal.compareTo(BigDecimal.ZERO)> 0 && c.getSolde() !=
+                                null) {
+                                pct = (c.getSolde().doubleValue() / soldeTotal.doubleValue()) * 100.0;
+                                if (pct < 0) pct=0; if (pct> 100) pct = 100;
+                                    }
+                                    boolean positif = (c.getSolde() != null && c.getSolde().compareTo(BigDecimal.ZERO) >= 0);
+                                    String couleurSolde = positif ? "text-emerald-400" : "text-red-400";
+                                    String soldeFormate = String.format("%.2f", c.getSolde()) + " " + c.getDevise();
+                                    String pctFormate = String.format("%.1f", pct) + "% du total";
+                                    String largeurBarre = String.format(Locale.US, "%.1f", pct) + "%";
+                                    %>
+                                    <div class="p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800/90">
+                                        <div class="flex items-center justify-between mb-2">
+                                            <div class="flex items-center gap-3">
+                                                <div
+                                                    class="w-9 h-9 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-400">
+                                                    <i data-lucide="credit-card" class="w-4 h-4"></i>
+                                                </div>
+                                        <div>
+                                            <h4 class="font-bold text-sm text-white">
+                                                <%= c.getNom() %>
+                                            </h4>
+                                            <p class="text-[11px] text-zinc-500">Solde initial : <%= String.format("%.2f", c.getSoldeInitial()) %>
+                                                    <%= c.getDevise() %>
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div class="text-right">
+                                        <span class="text-base font-extrabold <%= couleurSolde %>">
+                                            <%= soldeFormate %>
+                                        </span>
+                                        <p class="text-[11px] text-zinc-400">
+                                            <%= pctFormate %>
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+                                    <div class="h-full bg-gradient-to-r from-orange-600 to-amber-400 rounded-full account-bar"
+                                        data-width="<%= largeurBarre %>"></div>
+                                </div>
                             </div>
-                            <p class="text-xs text-zinc-400 leading-relaxed">
-                                Création de comptes (Courant, Épargne) avec calcul et mise à jour automatique du solde à chaque opération.
-                            </p>
+                            <% } %>
                         </div>
-
-                        <div class="p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800/90 hover:border-zinc-700 transition">
-                            <div class="flex items-center gap-2.5 mb-2">
-                                <span class="w-7 h-7 rounded-lg bg-orange-500/15 text-orange-400 flex items-center justify-center text-xs font-bold">02</span>
-                                <h4 class="font-semibold text-sm text-zinc-100">Revenus & Dépenses</h4>
-                            </div>
-                            <p class="text-xs text-zinc-400 leading-relaxed">
-                                Suivi complet des transactions classées par catégories et modes de paiement (Espèces, Carte, Virement).
-                            </p>
+                    <% } else { %>
+                        <div class="p-8 text-center rounded-2xl bg-zinc-900/60 border border-dashed border-zinc-800">
+                            <p class="text-sm text-zinc-400 mb-3">Aucun compte financier enregistré pour le moment.</p>
+                            <a href="<%= request.getContextPath() %>/comptes"
+                                class="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Créer mon premier compte
+                            </a>
                         </div>
-
-                        <div class="p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800/90 hover:border-zinc-700 transition">
-                            <div class="flex items-center gap-2.5 mb-2">
-                                <span class="w-7 h-7 rounded-lg bg-orange-500/15 text-orange-400 flex items-center justify-center text-xs font-bold">03</span>
-                                <h4 class="font-semibold text-sm text-zinc-100">Budgets & Alertes (RG7)</h4>
-                            </div>
-                            <p class="text-xs text-zinc-400 leading-relaxed">
-                                Plafonds mensuels par catégorie avec génération automatique d'alertes <strong>SEUIL</strong> et <strong>DEPASSEMENT</strong>.
-                            </p>
-                        </div>
-
-                        <div class="p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800/90 hover:border-zinc-700 transition">
-                            <div class="flex items-center gap-2.5 mb-2">
-                                <span class="w-7 h-7 rounded-lg bg-orange-500/15 text-orange-400 flex items-center justify-center text-xs font-bold">04</span>
-                                <h4 class="font-semibold text-sm text-zinc-100">Persistance & Sécurité</h4>
-                            </div>
-                            <p class="text-xs text-zinc-400 leading-relaxed">
-                                Propulsé par <strong>Jakarta EE 9</strong>, <strong>Hibernate 6</strong> et <strong>MySQL 8</strong> avec isolation stricte des données par utilisateur.
-                            </p>
-                        </div>
-                    </div>
+                    <% } %>
                 </div>
 
             </div>
@@ -300,6 +386,9 @@
 
     <script>
         lucide.createIcons();
+            document.querySelectorAll('.account-bar').forEach(el => {
+                el.style.width = el.dataset.width;
+            });
     </script>
 </body>
 </html>

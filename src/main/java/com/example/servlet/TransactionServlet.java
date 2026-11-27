@@ -43,7 +43,7 @@ public class TransactionServlet extends HttpServlet {
         try {
             BigDecimal montant = new BigDecimal(request.getParameter("montant"));
             Long categorieId = Long.parseLong(request.getParameter("categorieId"));
-            Long compteId = 1L;
+            Long compteId = Long.parseLong(request.getParameter("compteId"));
             String description = request.getParameter("description");
             String modePaiementStr = request.getParameter("modePaiement");
             LocalDate date = LocalDate.parse(request.getParameter("date"));
@@ -51,6 +51,11 @@ public class TransactionServlet extends HttpServlet {
             try (Session session = HibernateUtil.getSessionFactory().openSession()) {
                 Compte compte = session.get(Compte.class, compteId);
                 Categorie categorie = session.get(Categorie.class, categorieId);
+
+                if (compte == null || categorie == null) {
+                    response.sendRedirect(request.getContextPath() + "/views/home.jsp?error=1");
+                    return;
+                }
 
                 Depense depense = new Depense();
                 depense.setMontant(montant);
