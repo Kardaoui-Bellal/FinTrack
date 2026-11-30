@@ -170,7 +170,6 @@ Le projet est fonctionnel pour les parcours principaux. Les limites ci-dessous s
 
 - 🔑 **Hachage BCrypt des mots de passe** (règle RG10) — les mots de passe sont aujourd'hui stockés en clair ; la colonne de 60 caractères est déjà dimensionnée pour un hash.
 - 🗑 **Suppression contrôlée des comptes et catégories** (RG9), avec refus si des transactions y sont rattachées.
-- 💳 **Débit du solde à l'ajout d'une dépense** (RG5) — seuls les revenus mettent le solde à jour pour l'instant.
 - 🔒 Vérifier que le compte et la catégorie soumis appartiennent à l'utilisateur connecté, contrôler la cohérence type de catégorie / type de transaction.
 - ✏️ Modification des comptes, catégories, budgets et transactions.
 - 🛡 Protection CSRF, échappement des sorties JSP, vues placées sous `WEB-INF`.
