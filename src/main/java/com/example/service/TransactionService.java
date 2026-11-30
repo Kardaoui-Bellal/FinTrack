@@ -50,6 +50,46 @@ public class TransactionService {
         }
     }
 
+    public Depense ajouterDepense(BigDecimal montant, Long categorieId, Long compteId,
+                              Long utilisateurId, ModePaiement modePaiement,
+                              String description, LocalDate date) throws Exception {
+    if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
+        throw new IllegalArgumentException("Le montant doit être positif.");
+    }
+
+    Transaction tx = null;
+    try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+        tx = session.beginTransaction();
+
+        Categorie categorie = session.get(Categorie.class, categorieId);
+        Compte compte = session.get(Compte.class, compteId);
+
+        if (categorie == null || compte == null
+                || !categorie.getUtilisateur().getId().equals(utilisateurId)
+                || !compte.getUtilisateur().getId().equals(utilisateurId)) {
+            throw new IllegalArgumentException("Catégorie ou compte introuvable.");
+        }
+
+        Depense depense = new Depense();
+        depense.setMontant(montant);
+        depense.setDate(date);
+        depense.setDescription(description);
+        depense.setModePaiement(modePaiement);
+        depense.setCompte(compte);
+        depense.setCategorie(categorie);
+
+        compte.setSolde(compte.getSolde().subtract(montant));
+
+        session.persist(depense);
+        session.merge(compte);
+        tx.commit();
+        return depense;
+    } catch (Exception e) {
+        if (tx != null) tx.rollback();
+        throw e;
+    }
+}
+
     public List<Depense> getDepensesParUtilisateur(Long utilisateurId) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             return session.createQuery(
